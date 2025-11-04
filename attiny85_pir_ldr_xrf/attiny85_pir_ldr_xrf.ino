@@ -48,6 +48,7 @@ char tmp[6];
 const byte PIR = 4;
 const byte pinPower = 0;
 const byte batteryMonitor = A1;
+const byte photocellPin = A0; // LDR on pin D5/A0
 
 #include "Arduino.h"
 #include "dht.h"
@@ -60,20 +61,16 @@ const byte batteryMonitor = A1;
 
 dht DHT;
 
-ISR (PCINT0_vect) 
+ISR (PCINT0_vect)
 {
   currentPIREvent = millis();
   if(currentPIREvent - lastPIREvent > 10000 ) { // only send an event if 60 seconds have passed from the previous
     sendMessage("ALARM");
     lastPIREvent = millis();
    }
-   alarmDetected = 1;//
-detachInterrupt(PIR);
-alarmDetected = 1;
-sleep_count = sleep_total;
-GIMSK &= ~(1<<PCIE); //disable interrupt
-delayMillis(20);
-sleep_count++;
+   alarmDetected = 1;
+   sleep_count = sleep_total;
+   GIMSK &= ~(1<<PCIE); //disable interrupt
 }  // end of PCINT0_vect
  
 // watchdog interrupt
@@ -149,11 +146,9 @@ void setup ()
 
 void loop ()
 {
-  
+
   currentMillis = millis();
-  if(currentMillis - lastPIREvent > 60000)
-    
-  
+
   if (sleep_count >= sleep_total) {
     delayMillis(2000);
     enableRadio();
@@ -170,18 +165,24 @@ void loop ()
       sendMessage("MOTION");
       alarmDetected = 0;
       GIMSK |= bit (PCIE); //enable interrupt
-
-      attachInterrupt(PIR);
     }
     int photocellReading = analogRead(photocellPin);
-    sendMessage("LIG" + String(photocellReading));
+    String ligMsg = "LIG";
+    ligMsg += String(photocellReading);
+    sendMessage(ligMsg);
     delayMillis(100);
     enableDHT();
     int chk = DHT.read22(DHT22_PIN);
     disableDHT();
     if (chk == DHTLIB_OK) { //DHTLIB_OK is 0
-      sendMessage("HUM" + String(dtostrf(DHT.humidity,2,2,tmp)));
-      sendMessage("TMP" + String(dtostrf(DHT.temperature,2,2,tmp)));
+      dtostrf(DHT.humidity, 2, 2, tmp);
+      String humMsg = "HUM";
+      humMsg += String(tmp);
+      sendMessage(humMsg);
+      dtostrf(DHT.temperature, 2, 2, tmp);
+      String tmpMsg = "TMP";
+      tmpMsg += String(tmp);
+      sendMessage(tmpMsg);
     }
     battery_count++;
     sleep_count = 0;
